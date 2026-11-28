@@ -1,0 +1,172 @@
+name: outbound-pitch
+version: "1.0"
+description: >
+  Personalised outbound sales-pitch video (15-60 s, vertical). Hookline (the hosted app)
+  holds the canonical artifact for every stage and is read/written through its `hookline`
+  MCP tools; OpenMontage runs only locally for transcription (WhisperX), Piper TTS, ffmpeg
+  trims/loudnorm and the final Remotion render. Zero-cost: paid providers are forbidden.
+category: custom
+stability: beta
+default_checkpoint_policy: guided
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/outbound-pitch/brief-director
+  - pipelines/outbound-pitch/script-director
+  - pipelines/outbound-pitch/scene-plan-director
+  - pipelines/outbound-pitch/assets-director
+  - pipelines/outbound-pitch/edit-director
+  - pipelines/outbound-pitch/compose-director
+  - pipelines/outbound-pitch/publish-director
+  - meta/checkpoint-protocol
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/outbound-pitch/brief-director
+  budget_default_usd: 0
+  max_revisions_per_stage: 3
+  max_send_backs: 3
+
+compatible_playbooks:
+  recommended:
+    - clean-professional
+  also_works: []
+  custom_allowed: true
+
+metadata:
+  budget_cap_usd: 0
+  paid_providers_forbidden: true
+  canonical_store: hookline-mcp
+  mcp_server: hookline
+
+stages:
+  - name: brief
+    skill: pipelines/outbound-pitch/brief-director
+    produces:
+      - brief
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Goal, audience, prospect, offer, proof and CTA are all answered
+      - Hookline start_project returned status created (no needs_answers)
+    success_criteria:
+      - Hookline project exists with a complete brief
+
+  - name: script
+    skill: pipelines/outbound-pitch/script-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - script
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Three distinct hook variants, hook under 3 seconds
+      - Voice-over fits the target duration
+    success_criteria:
+      - save_script accepted by Hookline
+
+  - name: scene_plan
+    skill: pipelines/outbound-pitch/scene-plan-director
+    required_artifacts_in:
+      - script
+    optional_artifacts_in:
+      - brief
+    produces:
+      - scene_plan
+    optional_tools:
+      - frame_sampler
+      - face_tracker
+    tools_available:
+      - frame_sampler
+      - face_tracker
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Scene grammar from the Hookline playbook is respected
+      - Scene durations sum to the target duration
+    success_criteria:
+      - save_storyboard accepted by Hookline
+
+  - name: assets
+    skill: pipelines/outbound-pitch/assets-director
+    required_artifacts_in:
+      - scene_plan
+    optional_artifacts_in:
+      - script
+    produces:
+      - asset_manifest
+    optional_tools:
+      - transcriber        # WhisperX / faster-whisper, local
+      - piper_tts          # local TTS
+      - audio_mixer        # loudnorm
+      - video_trimmer
+      - audio_probe
+    tools_available:
+      - transcriber
+      - piper_tts
+      - audio_mixer
+      - video_trimmer
+      - audio_probe
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Every uploaded asset is registered in Hookline with duration
+      - Word timings present or the fallback estimator is accepted
+    success_criteria:
+      - register_asset succeeded for each file
+
+  - name: edit
+    skill: pipelines/outbound-pitch/edit-director
+    required_artifacts_in:
+      - scene_plan
+      - asset_manifest
+    produces:
+      - edit_decisions
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Trims and emphasis words applied via patch_project
+    success_criteria:
+      - patch_project ops accepted
+
+  - name: compose
+    skill: pipelines/outbound-pitch/compose-director
+    required_artifacts_in:
+      - edit_decisions
+      - asset_manifest
+    produces:
+      - render_report
+    optional_tools:
+      - visual_qa
+    tools_available:
+      - visual_qa
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - MP4 exists, plays, and has captions in sync
+      - Render uploaded as kind render and registered in Hookline
+    success_criteria:
+      - Render asset registered in Hookline
+
+  - name: publish
+    skill: pipelines/outbound-pitch/publish-director
+    required_artifacts_in:
+      - render_report
+    produces:
+      - publish_log
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Share URL works and CTA is correct
+    success_criteria:
+      - Hookline publish returned a share URL

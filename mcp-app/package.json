@@ -1,0 +1,23 @@
+{
+  "name": "@hookline/mcp-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": {
+    "@hookline/composition": "0.1.0",
+    "@hookline/schema": "0.1.0",
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@remotion/player": "4.0.547",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.32",
+    "@types/react-dom": "18.3.7",
+    "typescript": "5.9.3",
+    "vite": "8.4.0",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}

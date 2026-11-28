@@ -1,0 +1,25 @@
+# Render Blueprint: New > Blueprint > pick the GitHub repo. Secrets (sync: false) are asked for in the dashboard, never stored here.
+services:
+  - type: web
+    name: hookline
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build && npm prune --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 24.19.0
+      - key: STORAGE_DRIVER
+        value: supabase
+      - key: APP_ORIGIN
+        value: https://hookline.vikasvyas.work
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true

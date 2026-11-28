@@ -1,0 +1,18 @@
+:root { color-scheme: dark; font-family: "Inter", system-ui, sans-serif; }
+body { margin: 0; background: #0b0b0b; color: #f5f3ea; }
+.pad { padding: 20px; }
+.studio { padding: 14px; display: grid; gap: 12px; }
+header { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; } header b { font-size: 16px; }
+ol { list-style: none; padding: 0; margin: 0; } header ol { display: flex; gap: 5px; flex-wrap: wrap; }
+header li { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; font-weight: 800; padding: 4px 8px; border-radius: 99px; background: #1d1d1d; color: #777; } header li.on { background: #ffe600; color: #0b0b0b; }
+.grid { display: grid; grid-template-columns: minmax(180px, 280px) 1fr; gap: 16px; align-items: start; }
+.pl { border-radius: 16px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px #2a2a2a; }
+.side { display: grid; gap: 10px; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .chips span { font-size: 12px; color: #9b9a92; width: 64px; }
+button { font: inherit; font-size: 12px; font-weight: 700; color: inherit; background: #1d1d1d; border: 1px solid #2a2a2a; padding: 6px 12px; border-radius: 99px; cursor: pointer; }
+button.on, button.primary { background: #ffe600; color: #0b0b0b; border-color: #ffe600; } button:disabled { opacity: .5; }
+.scenes { display: grid; gap: 8px; max-height: 320px; overflow: auto; } .scenes li { background: #141414; border: 1px solid #2a2a2a; border-radius: 12px; padding: 8px; display: grid; gap: 6px; font-size: 12px; text-transform: capitalize; }
+.scenes i { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: #1d1d1d; } small { color: #9b9a92; } .mini { float: right; font-size: 10px; padding: 3px 8px; }
+textarea { width: 100%; box-sizing: border-box; background: #0b0b0b; color: inherit; border: 1px solid #2a2a2a; border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 12px; text-transform: none; }
+.actions { display: flex; gap: 8px; } .note { color: #ff9b9b; font-size: 12px; margin: 0; }
+@media (max-width: 520px) { .grid { grid-template-columns: 1fr; } .pl { max-width: 240px; } }

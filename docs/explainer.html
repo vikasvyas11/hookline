@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hookline: how it works</title>
+<meta name="description" content="Hookline turns what your Claude writes into a vertical video, keeps it live and tells you who watched. No AI runs inside the product.">
+<style>
+:root {
+  --bg: #EDF0F8; --panel: #FFFFFF; --ink: #101437; --muted: #55597A; --line: #CBD0E6;
+  --signal: #E8470A; --signal-ink: #FFFFFF; --blue: #3342E0; --code-bg: #101437; --code-fg: #E9ECFF; --mark: #FFE9DD;
+  --head: "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0A0D22; --panel: #12163A; --ink: #EEF0FF; --muted: #A2A8D0; --line: #2A3067;
+  --signal: #FF6A2E; --signal-ink: #0A0D22; --blue: #8F9BFF; --code-bg: #05071A; --code-fg: #E9ECFF; --mark: #3A1E12; } }
+:root[data-theme="dark"] {
+  --bg: #0A0D22; --panel: #12163A; --ink: #EEF0FF; --muted: #A2A8D0; --line: #2A3067;
+  --signal: #FF6A2E; --signal-ink: #0A0D22; --blue: #8F9BFF; --code-bg: #05071A; --code-fg: #E9ECFF; --mark: #3A1E12; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { animation: none !important; transition: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+a { color: var(--blue); text-underline-offset: 3px; } a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--head); letter-spacing: -0.025em; line-height: 1.04; margin: 0; }
+p { margin: 0 0 1em; max-width: 66ch; }
+code, pre { font-family: var(--mono); font-size: 0.86em; }
+code { background: var(--mark); padding: 1px 6px; border-radius: 5px; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 16px 18px; border-radius: 12px; overflow-x: auto; margin: 0 0 1em; line-height: 1.5; }
+pre code { background: none; padding: 0; color: inherit; }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 12px; top: 12px; background: var(--panel); padding: 8px 12px; z-index: 20; }
+
+/* top bar */
+.bar { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.bar-in { max-width: 1180px; margin: 0 auto; padding: 10px 24px; display: flex; gap: 22px; align-items: center; }
+.logo { font: 800 20px var(--head); letter-spacing: -0.02em; text-decoration: none; color: var(--ink); white-space: nowrap; }
+.logo i { display: inline-block; width: 22px; height: 22px; background: var(--signal); border-radius: 7px; vertical-align: -4px; margin-right: 8px; position: relative; }
+.logo i::after { content: ""; position: absolute; left: 8px; top: 6px; border-left: 8px solid var(--signal-ink); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.bar nav { display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none; font-size: 14px; flex: 1; }
+.bar nav a { color: var(--muted); text-decoration: none; white-space: nowrap; padding: 4px 0; border-bottom: 2px solid transparent; }
+.bar nav a:hover, .bar nav a[aria-current] { color: var(--ink); border-bottom-color: var(--signal); }
+.tgl { background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 99px; padding: 5px 12px; font: 600 13px var(--body); cursor: pointer; }
+
+/* layout */
+main { max-width: 1180px; margin: 0 auto; padding: 0 24px 80px; }
+section { padding: 72px 0 8px; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 0 48px; }
+section > h2 { font-size: 15px; font-weight: 700; letter-spacing: 0; line-height: 1.3; color: var(--muted); position: sticky; top: 86px; align-self: start; padding-top: 6px; border-top: 3px solid var(--signal); }
+.col { min-width: 0; }
+.col > h3 { font-size: clamp(30px, 4.4vw, 52px); margin-bottom: 22px; max-width: 18ch; }
+.col h4 { font: 700 18px var(--head); margin: 30px 0 8px; letter-spacing: -0.01em; }
+@media (max-width: 860px) { section { grid-template-columns: minmax(0, 1fr); } section > h2 { position: static; margin-bottom: 18px; } }
+
+/* hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr); gap: 56px; padding: 64px 0 24px; align-items: center; }
+.hero h1 { font-size: clamp(44px, 7.4vw, 96px); font-weight: 800; }
+.hero h1 em { font-style: normal; background: linear-gradient(transparent 62%, var(--signal) 62% 90%, transparent 90%); }
+.hero .lede { font-size: clamp(19px, 2.2vw, 23px); line-height: 1.45; color: var(--muted); margin: 26px 0 28px; max-width: 34em; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); }
+.facts div { padding: 14px 16px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: -1px -1px 0 0; min-width: 0; }
+.facts dt { font-size: 12.5px; color: var(--muted); margin-bottom: 3px; } .facts dd { margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.facts { margin: 0; }
+.phone { justify-self: center; width: min(300px, 78vw); filter: drop-shadow(0 30px 40px rgba(16, 20, 55, .28)); }
+.phone .tick { animation: scan 6s linear infinite; transform-origin: left; }
+@keyframes scan { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (max-width: 860px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 40px; } }
+
+/* two columns, tables, cards */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 18px 0; }
+.two > div { border-top: 3px solid var(--ink); padding-top: 12px; } .two h4 { margin-top: 0; }
+.two ul, ul.plain { margin: 8px 0 0; padding-left: 1.1em; } .two li, ul.plain li { margin-bottom: 6px; }
+@media (max-width: 700px) { .two { grid-template-columns: 1fr; } }
+.tw { overflow-x: auto; margin: 14px 0 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; min-width: 560px; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 700; background: color-mix(in srgb, var(--panel) 70%, var(--bg)); } tr:last-child td { border-bottom: 0; }
+td b { font-weight: 700; } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note { border-left: 4px solid var(--signal); background: var(--mark); padding: 12px 16px; border-radius: 0 10px 10px 0; max-width: 70ch; margin: 18px 0; font-size: 15.5px; }
+.tag { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--mark); color: var(--ink); border: 1px solid var(--signal); white-space: nowrap; }
+.tag.ok { background: transparent; border-color: var(--line); color: var(--muted); }
+
+/* diagram */
+.diagram { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 16px; margin: 6px 0 26px; }
+.diagram svg { width: 100%; height: auto; display: block; } .diagram .d-v { display: none; }
+@media (max-width: 720px) { .diagram .d-h { display: none; } .diagram .d-v { display: block; } }
+svg text { font-family: var(--body); fill: var(--ink); } svg .sm { font-size: 12.5px; fill: var(--muted); } svg .lg { font-size: 16px; font-weight: 700; } svg .tt { font-size: 13px; font-weight: 700; letter-spacing: .02em; fill: var(--muted); }
+svg .box { fill: none; stroke: var(--ink); stroke-width: 1.6; } svg .hl { fill: var(--mark); stroke: var(--signal); stroke-width: 2; } svg .arrow { stroke: var(--ink); stroke-width: 1.8; fill: none; marker-end: url(#ah); }
+svg .dash { stroke-dasharray: 5 5; stroke: var(--muted); fill: none; stroke-width: 1.5; } svg .lane { fill: color-mix(in srgb, var(--bg) 70%, var(--panel)); stroke: var(--line); }
+
+/* playbook */
+.scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); margin: 14px 0 24px; }
+.scenes div { padding: 14px 16px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 -1px -1px 0; font-size: 14.5px; line-height: 1.45; }
+.scenes b { display: block; font-family: var(--mono); font-size: 13.5px; margin-bottom: 3px; color: var(--ink); } .scenes span { color: var(--muted); }
+.themes { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 22px; padding: 0; list-style: none; }
+.themes li { width: 148px; font-size: 13.5px; } .themes .sw { height: 70px; border-radius: 10px; display: flex; align-items: flex-end; padding: 8px; font: 800 18px var(--head); margin-bottom: 6px; border: 1px solid var(--line); }
+.themes small { color: var(--muted); display: block; line-height: 1.3; }
+
+/* connect */
+details { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); margin: 10px 0; }
+summary { cursor: pointer; padding: 13px 16px; font-weight: 700; } details[open] summary { border-bottom: 1px solid var(--line); } details > div { padding: 14px 16px 4px; }
+.prompt { font: 600 clamp(20px, 2.6vw, 28px)/1.3 var(--head); letter-spacing: -0.015em; border-left: 6px solid var(--signal); padding: 4px 0 4px 20px; margin: 22px 0; max-width: 30em; }
+.big { font: 800 clamp(34px, 5vw, 56px) var(--head); letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 26px; margin: 18px 0 24px; } .stats p { margin: 6px 0 0; font-size: 14.5px; color: var(--muted); }
+footer { max-width: 1180px; margin: 0 auto; padding: 30px 24px 60px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar"><div class="bar-in">
+  <a class="logo" href="#top"><i aria-hidden="true"></i>Hookline</a>
+  <nav aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#how">How it works</a><a href="#pipeline">Pipeline</a><a href="#playbook">Playbook</a><a href="#noai">No AI inside</a><a href="#tokens">Token economy</a><a href="#connect">Connect</a><a href="#business">Business</a><a href="#next">Next</a>
+  </nav>
+  <button class="tgl" id="tgl" type="button" aria-label="Switch between light and dark">Theme</button>
+</div></header>
+
+<main id="top">
+<div class="hero">
+  <div>
+    <h1>Your Claude writes the pitch.<br><em>Hookline</em> makes it a video, keeps it live, and tells you who watched.</h1>
+    <p class="lede">You talk to Claude. Claude asks what a good producer would ask, writes the hook and script, and saves a storyboard. Hookline renders it in the browser as a captioned vertical video, hosts it on a link, and counts the views. There is no AI inside Hookline: the thinking happens on your own Claude plan.</p>
+    <dl class="facts">
+      <div><dt>Live app (production)</dt><dd><a href="https://hookline.vikasvyas.work">hookline.vikasvyas.work</a><br><span style="font-weight:400;color:var(--muted)">local: <a href="http://localhost:3101">localhost:3101</a></span></dd></div>
+      <div><dt>MCP server</dt><dd><code>https://hookline.vikasvyas.work/mcp/demo</code><br><span style="font-weight:400;color:var(--muted)">local: <code>http://localhost:3101/mcp/demo</code></span></dd></div>
+      <div><dt>Demo login</dt><dd>workspace <code>demo</code><br>password <code>hookline-demo</code> <span style="font-weight:400;color:var(--muted)">(local default; production password is in the submission)</span></dd></div>
+      <div><dt>Pitch video</dt><dd>[5-minute video link goes here]</dd></div>
+    </dl>
+  </div>
+  <svg class="phone" viewBox="0 0 300 560" role="img" aria-label="A vertical video frame with the hook text 'Made by my Claude. Not an AI company.'">
+    <rect x="4" y="4" width="292" height="552" rx="38" fill="#0B0B0B" stroke="#101437" stroke-width="4"/>
+    <rect x="30" y="34" width="240" height="6" rx="3" fill="#ffffff22"/><rect class="tick" x="30" y="34" width="240" height="6" rx="3" fill="#FFE600"/>
+    <rect x="86" y="132" width="128" height="30" rx="15" fill="#FFE600"/><path d="M104 140 L104 154 L116 147 Z" fill="#0B0B0B"/><text x="124" y="152" font-size="12" font-weight="800" fill="#0B0B0B" font-family="Arial, sans-serif" letter-spacing="1.4">WATCH THIS</text>
+    <g font-family="Impact, 'Arial Narrow Bold', Arial, sans-serif" font-size="50" fill="#fff" text-anchor="middle"><text x="150" y="232">MADE BY</text><text x="150" y="284">MY CLAUDE.</text><text x="150" y="336" fill="#FFE600">NOT AN AI</text><text x="150" y="388">COMPANY.</text></g>
+    <rect x="30" y="486" width="240" height="40" rx="20" fill="#ffffff14"/><text x="150" y="512" font-size="14" font-weight="700" fill="#fff" text-anchor="middle" font-family="Arial, sans-serif">your own footage, auto-framed</text>
+  </svg>
+</div>
+
+<section id="problem"><h2>The problem</h2><div class="col">
+  <h3>Cold email gets ignored. A video with your name on it does not.</h3>
+  <p>Reply rates to cold outbound are commonly quoted in the low single digits, around 1 to 5 percent. That is an industry estimate and it varies a lot by list; we did not measure it. Everyone sends the same template and the same graphic.</p>
+  <p>A short personal video is noticed, but a good one needs editing skill, hours, and a different tool for each step. Hookline removes the editing: you give Claude your footage and your goal, and the structure, motion and captions come from a fixed set of scenes.</p>
+  <p>The "AI avatar" is deliberately not a synthetic face. The presenter is <b>you</b>, your own recording, framed as a circle, split screen or full bleed, with kinetic captions and punch-in zooms. It is not a deepfake, and prospects can tell.</p>
+</div></section>
+
+<section id="how"><h2>How it works</h2><div class="col">
+  <h3>Claude thinks. Hookline stores, renders, hosts and counts.</h3>
+  <div class="diagram">
+    <svg class="d-h" viewBox="0 0 960 470" role="img" aria-labelledby="dh-t"><title id="dh-t">Diagram: Claude on the customer's plan calls Hookline over MCP; Hookline serves an editor and a share page; the prospect watches and Hookline records views. OpenMontage on the customer's machine is optional.</title>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+      <rect class="lane" x="10" y="10" width="290" height="300" rx="16"/><text class="tt" x="28" y="38">CLAUDE  (customer's own plan)</text>
+      <rect class="lane" x="335" y="10" width="300" height="300" rx="16"/><text class="tt" x="353" y="38">HOOKLINE  (no AI: stores, validates, renders, serves, tracks)</text>
+      <rect class="lane" x="670" y="10" width="280" height="300" rx="16"/><text class="tt" x="688" y="38">PEOPLE</text>
+      <g><rect class="box" x="30" y="58" width="250" height="52" rx="10"/><text class="lg" x="46" y="89">Asks the brief questions</text>
+         <rect class="box" x="30" y="124" width="250" height="52" rx="10"/><text class="lg" x="46" y="155">Reads your deck / video</text>
+         <rect class="box" x="30" y="190" width="250" height="52" rx="10"/><text class="lg" x="46" y="221">Writes 3 hooks + script</text>
+         <rect class="box" x="30" y="256" width="250" height="42" rx="10"/><text class="lg" x="46" y="283">Edits with small patches</text></g>
+      <g><rect class="box" x="355" y="58" width="260" height="52" rx="10"/><text class="lg" x="371" y="89">12 MCP tools + playbook</text>
+         <rect class="hl" x="355" y="124" width="260" height="52" rx="10"/><text class="lg" x="371" y="155">Storyboard JSON, validated</text>
+         <rect class="box" x="355" y="190" width="260" height="52" rx="10"/><text class="lg" x="371" y="221">Live player in the browser</text>
+         <rect class="box" x="355" y="256" width="260" height="42" rx="10"/><text class="lg" x="371" y="283">Share links + analytics</text></g>
+      <g><rect class="box" x="690" y="58" width="240" height="52" rx="10"/><text class="lg" x="706" y="89">You: web editor</text>
+         <rect class="box" x="690" y="124" width="240" height="52" rx="10"/><text class="lg" x="706" y="155">Prospect: share page</text>
+         <rect class="box" x="690" y="190" width="240" height="52" rx="10"/><text class="lg" x="706" y="221">CTA click, watch time</text>
+         <rect class="box" x="690" y="256" width="240" height="42" rx="10"/><text class="lg" x="706" y="283">Email / DM snippet</text></g>
+      <path class="arrow" d="M282 150 L352 150"/><text class="sm" x="292" y="140">MCP</text>
+      <path class="arrow" d="M617 150 L688 150"/><path class="arrow" d="M617 216 L688 216"/><path class="arrow" d="M617 282 L688 282"/><path class="arrow" d="M688 84 L617 84"/>
+      <rect x="10" y="340" width="940" height="110" rx="16" fill="none" class="dash"/><text class="tt" x="28" y="368">OPTIONAL, ON THE CUSTOMER'S MACHINE (OpenMontage + ffmpeg)</text>
+      <text class="sm" x="28" y="396">Word-level transcription for captions, Piper text-to-speech, trims and loudness, a local MP4 render with the same Remotion composition.</text>
+      <text class="sm" x="28" y="420">Nothing here is hosted by Hookline. If it is skipped, captions fall back to a deterministic timing estimate.</text>
+      <path class="dash" d="M155 340 L155 312"/>
+    </svg>
+    <svg class="d-v" viewBox="0 0 340 700" role="img" aria-labelledby="dv-t"><title id="dv-t">Diagram: Claude calls Hookline over MCP, Hookline serves the editor and share page, the prospect watches and Hookline records views.</title>
+      <defs><marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+      <rect class="lane" x="6" y="6" width="328" height="170" rx="14"/><text class="tt" x="20" y="30">CLAUDE (your plan)</text>
+      <text class="lg" x="20" y="64">Asks the brief questions</text><text class="lg" x="20" y="92">Reads your deck or video</text><text class="lg" x="20" y="120">Writes 3 hooks and the script</text><text class="lg" x="20" y="148">Edits with small patches</text>
+      <path d="M170 178 L170 206" stroke="var(--ink)" stroke-width="1.8" marker-end="url(#ah2)"/><text class="sm" x="182" y="198">MCP</text>
+      <rect class="lane" x="6" y="212" width="328" height="170" rx="14"/><text class="tt" x="20" y="236">HOOKLINE (no AI)</text>
+      <text class="lg" x="20" y="270">12 MCP tools + the playbook</text><text class="lg" x="20" y="298">Storyboard JSON, validated</text><text class="lg" x="20" y="326">Player in the browser</text><text class="lg" x="20" y="354">Share links + analytics</text>
+      <path d="M170 384 L170 412" stroke="var(--ink)" stroke-width="1.8" marker-end="url(#ah2)"/>
+      <rect class="lane" x="6" y="418" width="328" height="130" rx="14"/><text class="tt" x="20" y="442">PEOPLE</text>
+      <text class="lg" x="20" y="476">You: edit in the web editor</text><text class="lg" x="20" y="504">Prospect: watch, click the CTA</text><text class="lg" x="20" y="532">You: see who watched</text>
+      <rect x="6" y="570" width="328" height="120" rx="14" fill="none" class="dash"/><text class="tt" x="20" y="594">OPTIONAL: YOUR MACHINE</text>
+      <text class="sm" x="20" y="620">OpenMontage + ffmpeg: transcription,</text><text class="sm" x="20" y="640">local text-to-speech, MP4 render.</text><text class="sm" x="20" y="664">Never hosted by Hookline.</text>
+    </svg>
+  </div>
+  <div class="two">
+    <div><h4>Claude does</h4><ul><li>Asks the brief questions before generating anything</li><li>Reads your deck, PDF or footage transcript</li><li>Writes three hook variants, the script and the storyboard</li><li>Rewrites a scene or a hook when you ask</li><li>Writes a bespoke opening line per prospect</li></ul></div>
+    <div><h4>Hookline does</h4><ul><li>Rejects bad storyboards with exact, fixable errors</li><li>Plays the live composition in any browser</li><li>Hosts the share link and the editor</li><li>Substitutes <code>{{first_name}}</code>, <code>{{company}}</code> into many links</li><li>Counts views, watch time and CTA clicks, after the chat ends</li></ul></div>
+  </div>
+  <p><b>Why not just Claude?</b> Claude can write a script. It cannot render a branded video, host it on a link a stranger can open, track who watched, remember your brand kit, or let a teammate fix a typo in a browser.</p>
+</div></section>
+
+<section id="pipeline"><h2>Pipeline</h2><div class="col">
+  <h3>Seven stages, one saved artifact each, a checkpoint at every step.</h3>
+  <p>The structure is borrowed from OpenMontage: the coding agent is the orchestrator, work moves through stages defined in a pipeline manifest, each stage produces one canonical artifact and is checkpointed, and gated stages need a human. Hookline keeps the same stages, but stores the artifacts in the hosted app so they persist, can be edited by a person, and give undo for free. OpenMontage itself runs only on the customer's machine.</p>
+  <div class="tw"><table>
+    <tr><th>Stage</th><th>Artifact (validated JSON)</th><th>Who</th><th>Human gate</th></tr>
+    <tr><td><b>brief</b></td><td>Goal, audience, prospect, offer, proof, CTA, format, aspect, tone, voice, style. Incomplete briefs return <code>needs_answers</code>.</td><td>Claude asks, you answer</td><td>You confirm in chat</td></tr>
+    <tr><td><b>script</b></td><td>Three hook variants, chosen hook, timed sections</td><td>Claude</td><td>You pick a hook</td></tr>
+    <tr><td><b>scene_plan</b></td><td>Storyboard: scenes, layouts, motion, captions, music</td><td>Claude</td><td>You preview</td></tr>
+    <tr><td><b>assets</b></td><td>Footage, logos, screenshots, audio, optional word timings</td><td>Upload by signed URL</td><td>none</td></tr>
+    <tr><td><b>edit</b></td><td>The same storyboard, patched</td><td>You in the editor, or Claude with <code>patch_project</code></td><td>none</td></tr>
+    <tr><td><b>compose</b></td><td>The live composition; optional local MP4</td><td>Browser player</td><td>You publish</td></tr>
+    <tr><td><b>published</b></td><td>Share links, per-prospect variants, view events</td><td>Hookline</td><td>none</td></tr>
+  </table></div>
+</div></section>
+
+<section id="playbook"><h2>The playbook</h2><div class="col">
+  <h3>Consistent output comes from a script Claude has to follow.</h3>
+  <p><code>get_playbook</code> is the first call in every conversation. It returns the hook library, the scene grammar, the validation rules, the mandatory question flow and the JSON Schema of a storyboard. Claude is told to ask before generating, and the server refuses storyboards that break the rules, so the result is steady even when the prompt is vague.</p>
+  <h4>Eight hook patterns</h4>
+  <div class="tw"><table>
+    <tr><th>Pattern</th><th>Shape</th></tr>
+    <tr><td><code>name_drop</code></td><td>"Priya, Acme is still reconciling 4,000 cards by hand?" with their logo</td></tr>
+    <tr><td><code>stat_shock</code></td><td>A big number card, then what it costs them</td></tr>
+    <tr><td><code>contrarian</code></td><td>"Stop sending cold emails. Nobody reads them."</td></tr>
+    <tr><td><code>curiosity_gap</code></td><td>"I found one thing on {company}'s site that..."</td></tr>
+    <tr><td><code>before_after</code></td><td>Split screen, messy to clean</td></tr>
+    <tr><td><code>question</code></td><td>"What if {outcome} took {tiny effort}?"</td></tr>
+    <tr><td><code>pov</code></td><td>"POV: you're a {role} and {pain}"</td></tr>
+    <tr><td><code>proof_first</code></td><td>The result or testimonial first, then who you are</td></tr>
+  </table></div>
+  <p>Rules enforced by the server: hook text of nine words or fewer, first scene under three seconds with text on screen from the start, one idea per scene, a cut every few seconds, a CTA scene last, and exactly three hook variants with different patterns.</p>
+  <h4>Eleven scenes</h4>
+  <div class="scenes">
+    <div><b>hook_card</b><span>Staggered words, personalised. Shows the prospect's logo when one is supplied.</span></div>
+    <div><b>talking_head</b><span>Your footage: full, circle, split top or split bottom, with karaoke captions.</span></div>
+    <div><b>kinetic_text</b><span>One punchy line, words spring in.</span></div>
+    <div><b>stat</b><span>A number that counts up, with a label.</span></div>
+    <div><b>bullets</b><span>Up to three points.</span></div>
+    <div><b>screenshot_zoom</b><span>Ken Burns over a slide or screenshot, with an optional pulsing highlight box.</span></div>
+    <div><b>logo_wall</b><span>Up to nine customer logos, or names typeset as text.</span></div>
+    <div><b>before_after</b><span>Split screen with an animated divider.</span></div>
+    <div><b>quote</b><span>A testimonial with an initials avatar.</span></div>
+    <div><b>title</b><span>Section card with a number and timer label, for the five-minute pitch.</span></div>
+    <div><b>cta</b><span>Button, URL and optional face. Always last.</span></div>
+  </div>
+  <h4>Five themes</h4>
+  <ul class="themes">
+    <li><div class="sw" style="background:#0B0B0B;color:#FFE600">Aa</div><b>bold_creator</b><small>yellow on black, huge captions</small></li>
+    <li><div class="sw" style="background:#F7F8FC;color:#4F46E5">Aa</div><b>clean_saas</b><small>white, indigo</small></li>
+    <li><div class="sw" style="background:#07051A;color:#25F4EE">Aa</div><b>neon_night</b><small>dark with a gradient glow</small></li>
+    <li><div class="sw" style="background:#F3EEE3;color:#B3261E;font-family:Georgia,serif">Aa</div><b>editorial</b><small>paper and serif headlines</small></li>
+    <li><div class="sw" style="background:#0F172A;color:#FF4F00">Aa</div><b>brand</b><small>colours, font and logo from your brand kit</small></li>
+  </ul>
+  <p>The brand kit is saved per workspace and edited on the dashboard. After that, <code>start_project({ useBrandKit: true })</code> pre-fills the CTA, voice and theme, so the next video is a short call instead of a full brief.</p>
+  <h4>Sound</h4>
+  <p>Three music beds and three sound effects ship with the app. They are generated in code with ffmpeg (sine waves and filtered noise), so there is no licensed music to clear. Choose a bed and its volume in the editor. While your own voice plays in a talking_head scene, the bed ducks by 18 dB, and each scene can fire a whoosh, pop or ding on the cut.</p>
+</div></section>
+
+<section id="noai"><h2>No AI inside</h2><div class="col">
+  <h3>Every model call happens on a machine the customer already pays for.</h3>
+  <div class="tw"><table>
+    <tr><th>Where</th><th>What runs</th><th>Who pays</th></tr>
+    <tr><td><b>Claude</b>, on the customer's plan</td><td>All thinking: the questions, reading documents, hooks, script, storyboard, edits, per-prospect lines</td><td>The customer's Claude subscription</td></tr>
+    <tr><td><b>The customer's machine</b>, optional, via OpenMontage</td><td>Transcription for word-level captions, Piper text-to-speech, ffmpeg trims, a local MP4 render</td><td>Their own CPU, no API keys</td></tr>
+    <tr><td><b>Hookline server</b></td><td>Schema validation, JSON patch, deterministic <code>{{token}}</code> substitution, storage, hosting, view counting, an SVG thumbnail</td><td>Hosting and storage, planned as cents per customer</td></tr>
+  </table></div>
+  <p>The video itself is drawn in the viewer's browser by a Remotion composition: the server sends a small JSON document, not pixels.</p>
+  <h4>The grep proof</h4>
+  <pre><code>$ grep -rniE "openai|anthropic|elevenlabs|heygen|genai|fal_key|whisper" \
+    server/src packages/*/src web/src mcp-app/src scripts render.yaml package.json .env.example
+server/src/playbook.ts:75: "4. Video: transcribe locally (OpenMontage/WhisperX) or ..."</code></pre>
+  <p>The one hit is a sentence that tells Claude to transcribe on the customer's machine. It is not an import, a key or a call. The dependency tree agrees:</p>
+  <pre><code>$ npm ls --omit=dev --all | grep -iE "remotion|openai|anthropic|whisper|elevenlabs"
+remotion@4.0.547
+@remotion/player@4.0.547</code></pre>
+  <p>Production installs only <code>remotion</code> and <code>@remotion/player</code>. The lockfile also lists Remotion's optional studio packages (including ones named for speech services); they are dev-only, never installed on the server, and never imported. The environment template has no key of any kind other than the optional database credentials.</p>
+</div></section>
+
+<section id="tokens"><h2>Token economy</h2><div class="col">
+  <h3>Editing with a patch costs a fraction of resending the video.</h3>
+  <p>Claude edits through <code>patch_project</code>, which takes a standard JSON Patch (RFC 6902) list. "Make the hook shorter and switch to neon" is two operations, not a regenerated storyboard. Measured on this build, with tokens approximated as characters divided by four:</p>
+  <div class="tw"><table>
+    <tr><th>Call</th><th class="n">Characters</th><th class="n">About tokens</th><th class="n">Compared with a full resend</th></tr>
+    <tr><td>Full storyboard, 25 s outbound (6 scenes)</td><td class="n">1,357</td><td class="n">339</td><td class="n">baseline</td></tr>
+    <tr><td><code>patch_project</code>: new hook text + theme (2 ops)</td><td class="n">179</td><td class="n">45</td><td class="n"><b>7.5x smaller</b></td></tr>
+    <tr><td><code>patch_project</code>: hook, theme, music, CTA label, stat (5 ops)</td><td class="n">408</td><td class="n">102</td><td class="n"><b>3.3x smaller</b></td></tr>
+    <tr><td>Full storyboard, 5-minute founder pitch (29 scenes)</td><td class="n">7,407</td><td class="n">1,852</td><td class="n">baseline</td></tr>
+    <tr><td>The same 2-op patch on the pitch</td><td class="n">179</td><td class="n">45</td><td class="n"><b>41x smaller</b></td></tr>
+    <tr><td><code>start_project</code> with <code>useBrandKit</code></td><td class="n">185</td><td class="n">46</td><td class="n">1.8x smaller than the same brief without a kit (328 chars, 82 tokens)</td></tr>
+    <tr><td><code>get_playbook</code>, once per conversation</td><td class="n">16,573</td><td class="n">4,143</td><td class="n">one-time cost</td></tr>
+  </table></div>
+  <div class="note">A 25-second storyboard is already small, so the saving there is modest. It grows with length: a five-minute pitch is 41 times larger than a typical edit. The bigger gain is safety: a patch cannot accidentally rewrite the other 28 scenes, and every patch is validated and checkpointed so it can be undone. Reproduce the numbers with <code>server/scripts/token-economy.ts</code>.</div>
+</div></section>
+
+<section id="connect"><h2>Connect in 60 seconds</h2><div class="col">
+  <h3>Add the server once. Then ask for a video.</h3>
+  <div class="prompt">"I have this video of me talking, convert it into production grade marketing material."</div>
+  <details open><summary>Claude Code</summary><div>
+<pre><code>claude mcp add --transport http hookline https://hookline.vikasvyas.work/mcp/&lt;workspaceKey&gt;
+claude mcp list</code></pre>
+    <p>For the demo workspace the key is <code>demo</code>. Locally: <code>claude mcp add --transport http hookline http://localhost:3101/mcp/demo</code>.</p></div></details>
+  <details><summary>claude.ai</summary><div>
+    <p>Settings, then Connectors, then <b>Add custom connector</b>. Name it Hookline and paste <code>https://hookline.vikasvyas.work/mcp/demo</code>. The URL must be public and HTTPS, so a local server needs a tunnel first.</p></div></details>
+  <details><summary>Claude Desktop</summary><div>
+    <p>Use the same path: Settings, Connectors, Add custom connector, paste the URL. If your version only reads a config file, bridge the remote server with <code>mcp-remote</code>:</p>
+<pre><code>{ "mcpServers": { "hookline": { "command": "npx", "args": ["-y", "mcp-remote", "https://hookline.vikasvyas.work/mcp/demo"] } } }</code></pre></div></details>
+  <p>Claude Code shows text results with an editor link and a preview link on every call. Claude Desktop and claude.ai can also render the live preview inside the chat.</p>
+  <div class="note">Status of this build: the full MCP flow, the editor, the share page and analytics pass an automated end-to-end test on a local server. The Supabase storage driver, the public deployment and the in-chat preview inside Claude's apps are written but not yet tested against real hosts.</div>
+</div></section>
+
+<section id="business"><h2>Business</h2><div class="col">
+  <h3>Almost no cost to serve, so the price can be low.</h3>
+  <div class="note">Every figure in this section is a planning assumption, not a measurement. Check cost against real hosting and database bills before relying on it.</div>
+  <div class="stats">
+    <div><div class="big">$0.05 to $0.20</div><p>assumed hosting and storage cost per customer per month. No model calls, and rendering happens in the viewer's browser.</p></div>
+    <div><div class="big">$19</div><p>Pro per month: unlimited videos, brand kit, analytics. At the top of the cost range that is a margin above 98 percent.</p></div>
+    <div><div class="big">$20k</div><p>assumed monthly revenue in year one: 1,000 paying users at $19 is $19,000.</p></div>
+    <div><div class="big">$3M</div><p>assumed annual revenue in year three: about 10,000 paying users at a blended $25 a month is $3.0M.</p></div>
+  </div>
+  <div class="tw"><table>
+    <tr><th>Plan</th><th>Price</th><th>Includes</th></tr>
+    <tr><td><b>Free</b></td><td>$0</td><td>3 videos, a "Made with Hookline" watermark</td></tr>
+    <tr><td><b>Pro</b></td><td>$19 per month</td><td>Unlimited videos, brand kit, analytics</td></tr>
+    <tr><td><b>Team</b></td><td>$49 per seat per month</td><td>CRM export, batch personalisation</td></tr>
+  </table></div>
+  <h4>The first 100 customers</h4>
+  <ul class="plain"><li>Every free video carries the watermark and links back: the loop Loom used.</li><li>SDR and founder communities, where the pain is daily.</li><li>The Claude connector directory.</li><li>Pitching prospects with Hookline videos made with Hookline.</li></ul>
+  <h4>Worth knowing</h4>
+  <ul class="plain"><li>Remotion is free for individuals and companies of up to three people; larger teams need its company licence.</li><li>OpenMontage is AGPL-3.0, so none of its code is in the hosted app. The pipeline definition lives in a separate add-on that is copied into the customer's local checkout.</li></ul>
+</div></section>
+
+<section id="next"><h2>What I would build next</h2><div class="col">
+  <h3>Make it public, then make it measurable.</h3>
+  <ul class="plain">
+    <li>Deploy on the custom domain with Supabase storage, and test the in-chat preview inside Claude's apps.</li>
+    <li>Real accounts with sign-in, replacing the per-workspace key.</li>
+    <li>Drop-off charts per second, and hook A/B results per link.</li>
+    <li>A PNG or GIF thumbnail for email clients that block SVG.</li>
+    <li>A chart scene, and CSV import and export for HubSpot, Apollo and Outreach.</li>
+    <li>One-click local MP4 export from the editor.</li>
+  </ul>
+</div></section>
+</main>
+<footer>Hookline is built for the Volopay Product and Tech assessment. No AI SDKs, models or keys run inside it. This page is served by the app at <code>/about</code> and also opens on its own.</footer>
+
+<script>
+(function () {
+  var root = document.documentElement, key = "hl-theme";
+  try { var s = localStorage.getItem(key); if (s) root.setAttribute("data-theme", s); } catch (e) {}
+  document.getElementById("tgl").addEventListener("click", function () {
+    var dark = root.getAttribute("data-theme") ? root.getAttribute("data-theme") === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    var next = dark ? "light" : "dark"; root.setAttribute("data-theme", next);
+    try { localStorage.setItem(key, next); } catch (e) {}
+  });
+  var links = [].slice.call(document.querySelectorAll(".bar nav a"));
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) links.forEach(function (a) { if (a.getAttribute("href") === "#" + e.target.id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }); }); }, { rootMargin: "-30% 0px -60% 0px" });
+    document.querySelectorAll("section[id]").forEach(function (s) { io.observe(s); });
+  }
+})();
+</script>
+</body>
+</html>

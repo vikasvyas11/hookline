@@ -1,0 +1,11 @@
+node_modules
+.env
+dist
+out
+*.mp4
+!seed/placeholder-talk.mp4
+*.log
+.DS_Store
+data
+.claude/settings.local.json
+.claude/

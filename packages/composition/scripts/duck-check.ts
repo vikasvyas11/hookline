@@ -1,0 +1,11 @@
+import { Storyboard, outbound } from "@hookline/schema";
+import { musicGain, voiceRanges, sfxCues, DUCK_DB } from "../src/audio";
+const sb = Storyboard.parse(outbound);
+const ranges = voiceRanges(sb), total = sb.scenes.reduce((a, s) => a + Math.round(s.durationSec * 30), 0);
+const g = (f: number) => musicGain(f, { base: 0.3, ranges, duck: true, fps: 30, total });
+console.log("voice ranges (frames):", JSON.stringify(ranges), " sfx cues:", JSON.stringify(sfxCues(sb)));
+const at = (f: number) => g(f).toFixed(4);
+const free = g(60), ducked = g(ranges[0][0] + 40);
+console.log(`gain f=60 (hook, no voice)=${at(60)}  f=${ranges[0][0] + 40} (talking_head)=${at(ranges[0][0] + 40)}  -> ${(20 * Math.log10(ducked / free)).toFixed(1)} dB (target ${DUCK_DB})`);
+console.log("ramp:", [-8, -6, -3, 0, 2].map((o) => `${o}:${at(ranges[0][0] + o)}`).join("  "));
+console.log("release:", [0, 4, 8, 12].map((o) => `+${o}:${at(ranges[0][1] + o)}`).join("  "));

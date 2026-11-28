@@ -1,0 +1,23 @@
+{
+  "name": "hookline",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*",
+    "server",
+    "web",
+    "mcp-app"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w server",
+    "build": "npm run build -w @hookline/web && npm run build -w @hookline/mcp-app",
+    "schema:json": "npm run export -w @hookline/schema",
+    "studio": "npm run studio -w @hookline/composition",
+    "render:all": "npm run render:all -w @hookline/composition",
+    "start": "tsx server/src/index.ts",
+    "supabase:check": "tsx server/scripts/supabase-check.ts"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
