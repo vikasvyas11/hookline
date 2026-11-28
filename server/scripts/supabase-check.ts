@@ -13,9 +13,11 @@ const finish = () => {
 };
 
 const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_KEY;
-if (!url) bad("SUPABASE_URL is empty in .env (Project Settings > API > Project URL, looks like https://abcd.supabase.co)");
-if (!key) bad("SUPABASE_SERVICE_KEY is empty in .env (Project Settings > API > service_role key, NOT the anon key)");
-if (url && !/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)\/?$/i.test(url)) bad("SUPABASE_URL does not look like https://<project-ref>.supabase.co");
+if (!url) bad("SUPABASE_URL is empty in .env (Connect button, or the Data API URL without /rest/v1; looks like https://abcd.supabase.co)");
+if (!key) bad("SUPABASE_SERVICE_KEY is empty in .env (Project Settings > API Keys > Secret keys, starts with sb_secret_)");
+if (url && /\/rest\/v1/.test(url)) bad("SUPABASE_URL must not end in /rest/v1. Remove that part, keep https://<project-ref>.supabase.co");
+else if (url && !/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)\/?$/i.test(url)) bad("SUPABASE_URL does not look like https://<project-ref>.supabase.co");
+if (key && key.startsWith("sb_publishable_")) bad("SUPABASE_SERVICE_KEY is a publishable key. Use the secret key (sb_secret_...) instead");
 if (!url || !key || problems.length) finish();
 
 const sb = createClient(url!, key!, { auth: { persistSession: false } });

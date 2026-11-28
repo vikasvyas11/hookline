@@ -4,26 +4,28 @@ Everything here is free tier. Time: about 30 minutes, most of it waiting for DNS
 
 ## 0. Push the code to GitHub
 
-1. github.com, **New repository**, name `hookline`, private or public, no README (the repo already has one).
-2. In `hookline/`: `git add -A`, `git commit -m "Hookline"`, then the two commands GitHub shows (`git remote add origin ...`, `git push -u origin master`).
+Done: https://github.com/vikasvyas11/hookline (public, branch `main`). For later changes: `git add -A`, `git commit`, `git push`. Render redeploys on every push.
 
 ## 1. Supabase (database and file storage)
 
 1. supabase.com, **New project**. Pick a name, a database password (save it, you will not need it again) and the region closest to you. Wait for the project to finish provisioning.
 2. Left menu **SQL Editor**, **New query**. Open `server/supabase.sql`, paste the whole file, click **Run**. You should see "Success. No rows returned". It is safe to run again.
-3. Left menu **Project Settings** (gear), **API**:
-   - copy **Project URL** (looks like `https://abcdefgh.supabase.co`)
-   - under **Project API keys** copy the **service_role** key (click Reveal). Use service_role, not anon.
+3. Get the URL and key (current Supabase dashboard, new API keys):
+   - **Project URL:** click **Connect** at the top of the project, or use the Data API URL and **remove the trailing `/rest/v1`**. It must look exactly like `https://abcdefgh.supabase.co`.
+   - **Key:** go to **Project Settings → API Keys → Publishable and secret API keys**. Under **Secret keys**, copy the `default` key (starts with `sb_secret_`). Click **Create new secret key** if there's none.
+     - Don't use the **Publishable key** (`sb_publishable_…`). It's for browsers and RLS blocks it.
+     - The secret key replaces the old `service_role` key and bypasses RLS. Hookline only uses it on the server, never in a browser.
+     - Older projects show a "Legacy API keys" tab, where the `service_role` key also works, but prefer `sb_secret_`.
 4. In `hookline/` copy `.env.example` to `.env` and fill:
    ```
    STORAGE_DRIVER=supabase
-   SUPABASE_URL=<Project URL>
-   SUPABASE_SERVICE_KEY=<service_role key>
+   SUPABASE_URL=<Project URL, no /rest/v1>
+   SUPABASE_SERVICE_KEY=<sb_secret_… key>
    DEMO_PASSWORD=<a password for the demo login>
    APP_ORIGIN=http://localhost:3001
    SESSION_SECRET=<any long random string>
    ```
-   `.env` is git-ignored. Never commit it, never paste the service_role key into chat or a screenshot.
+   `.env` is git-ignored. Never commit it, never paste the secret key into chat or a screenshot.
 5. Run `npm install` (once), then `npm run supabase:check`. It checks the tables, writes and reads a test row, checks the `media` bucket, uploads a tiny file through a signed URL, fetches it from its public URL and cleans up. You want the last line to say `SUPABASE OK`. Each failure line says what to fix.
 6. Optional full local test against Supabase: `npm run build`, then `npm start` and open http://localhost:3001/login. The first boot uploads the demo video and images to the bucket and seeds the demo projects.
 
@@ -33,7 +35,7 @@ Everything here is free tier. Time: about 30 minutes, most of it waiting for DNS
 2. **New**, **Blueprint**, choose the `hookline` repository, **Connect**. Render reads `render.yaml` and proposes a free web service named `hookline`.
 3. It asks for the three secret values. Enter:
    - `SUPABASE_URL`: the Project URL from step 1
-   - `SUPABASE_SERVICE_KEY`: the service_role key
+   - `SUPABASE_SERVICE_KEY`: the `sb_secret_…` key
    - `DEMO_PASSWORD`: the demo login password (this is the password you give the reviewers)
    `SESSION_SECRET` is generated for you. `APP_ORIGIN`, `STORAGE_DRIVER` and `NODE_VERSION` are already set in the file.
 4. **Apply** / **Deploy Blueprint**. The first build takes a few minutes (`npm ci && npm run build && npm prune --omit=dev`). When the log shows `hookline on :10000 ...`, open `https://<service>.onrender.com/health`: it should return `{"ok":true,...,"driver":"supabase"}`.
